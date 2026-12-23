@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_description">Lets the vyuan assistant see the screen and tap, type and scroll in other apps when YOU give it a task by voice or text. It asks before sending messages, paying or deleting, and never works in banking, payment, password or permission screens. Turn it off here at any time.</string>
+</resources>
