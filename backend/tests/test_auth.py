@@ -99,3 +99,50 @@ async def test_devices_listed(client):
     assert r.status_code == 200
     assert r.json()[0]["name"] == "phone"
     assert r.json()[0]["revoked"] is False
+
+
+ADMIN = "a-long-random-admin-key-123456"
+
+
+@pytest.mark.asyncio
+async def test_admin_pairing_disabled_without_key(client):
+    r = await client.post(
+        "/api/v1/auth/admin-pairing-code", headers={"X-Admin-Key": ADMIN}
+    )
+    assert r.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_admin_pairing_mints_working_code(client, monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "admin_key", ADMIN)
+    r = await client.post(
+        "/api/v1/auth/admin-pairing-code", headers={"X-Admin-Key": ADMIN}
+    )
+    assert r.status_code == 200
+    paired = await client.post(
+        "/api/v1/auth/pair", json={"code": r.json()["code"], "device_name": "phone"}
+    )
+    assert paired.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_admin_pairing_wrong_key_rejected_and_locks(client, monkeypatch):
+    from app.api.auth import ADMIN_LOCK_ID
+    from app.core.config import get_settings
+    from app.security.ratelimit import pair_lockout
+
+    monkeypatch.setattr(get_settings(), "admin_key", ADMIN)
+    try:
+        for _ in range(5):
+            r = await client.post(
+                "/api/v1/auth/admin-pairing-code", headers={"X-Admin-Key": "wrong"}
+            )
+            assert r.status_code == 401
+        r = await client.post(
+            "/api/v1/auth/admin-pairing-code", headers={"X-Admin-Key": ADMIN}
+        )
+        assert r.status_code == 429
+    finally:
+        pair_lockout.reset(ADMIN_LOCK_ID)

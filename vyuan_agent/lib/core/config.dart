@@ -1,11 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Backend base URL. Defaults: Android emulator -> host loopback via 10.0.2.2;
-/// a physical phone needs the Mac's LAN IP — set it in Settings.
+/// Backend base URL. Defaults to the hosted (Railway) backend so the app works
+/// over the internet out of the box. For a local backend, change it in
+/// Settings (emulator: http://10.0.2.2:8000, phone: the Mac's LAN IP).
 class AppConfig {
   static const _key = 'backend_base_url';
-  static const defaultUrl = 'http://10.0.2.2:8000';
+  static const defaultUrl =
+      'https://personalaiagent-production-58643f8f.up.railway.app';
 
   static Future<String> baseUrl() async {
     final prefs = await SharedPreferences.getInstance();

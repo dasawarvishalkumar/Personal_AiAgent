@@ -1,11 +1,13 @@
+import hmac
 import ipaddress
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.db.session import get_session
 from app.models.db import AuditEvent, Device
 from app.security.ratelimit import pair_lockout
@@ -16,6 +18,8 @@ log = logging.getLogger("vyuan.auth")
 router = APIRouter(prefix="/api/v1/auth")
 
 LOCALHOST = {"127.0.0.1", "::1", "localhost"}
+ADMIN_KEY_MIN_LEN = 24
+ADMIN_LOCK_ID = "admin-key"
 
 
 async def require_device(
@@ -44,6 +48,35 @@ async def pairing_code(
     await auth_svc.audit(session, "pairing_code_minted")
     await session.commit()
     log.info("Pairing code minted (expires in %ss): %s", ttl, code)
+    return {"code": code, "expires_in_seconds": ttl}
+
+
+@router.post("/admin-pairing-code")
+async def admin_pairing_code(
+    session: AsyncSession = Depends(get_session),
+    x_admin_key: str = Header(default=""),
+) -> dict:
+    """Mint a one-time pairing code on a hosted server, using ADMIN_KEY.
+
+    For deployments where there is no localhost to run /pairing-code from.
+    Disabled unless ADMIN_KEY (>= 24 chars) is set. Failed attempts share one
+    global lockout, because behind a proxy every caller has the proxy's IP.
+    """
+    key = get_settings().admin_key
+    if len(key) < ADMIN_KEY_MIN_LEN:
+        raise HTTPException(403, "admin pairing is disabled")
+    if locked := pair_lockout.locked_for(ADMIN_LOCK_ID):
+        raise HTTPException(429, f"too many failed attempts — retry in {locked}s")
+    if not hmac.compare_digest(x_admin_key.encode(), key.encode()):
+        pair_lockout.record_failure(ADMIN_LOCK_ID)
+        await auth_svc.audit(session, "admin_pairing_denied")
+        await session.commit()
+        raise HTTPException(401, "invalid admin key")
+    pair_lockout.reset(ADMIN_LOCK_ID)
+    code, ttl = await auth_svc.mint_pairing_code(session)
+    await auth_svc.audit(session, "pairing_code_minted_admin")
+    await session.commit()
+    log.info("Pairing code minted via admin key (expires in %ss)", ttl)
     return {"code": code, "expires_in_seconds": ttl}
 
 

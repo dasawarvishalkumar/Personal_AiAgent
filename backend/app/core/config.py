@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     ollama_model: str = "qwen2.5:3b"
 
     auth_secret: str = ""
+    # Owner-only key for minting pairing codes on a hosted server (no localhost
+    # there). Empty/short = endpoint disabled. Use 24+ random characters.
+    admin_key: str = ""
     pairing_code_ttl_seconds: int = 300
     # Home-network convenience: a phone on the same private Wi-Fi may pair
     # without a code. Anyone on that network could, so it is opt-in.

@@ -7,8 +7,10 @@ import '../../core/config.dart';
 import '../../core/discovery.dart';
 
 /// Pair this phone to the vyuan backend.
-/// The owner mints a code on the Mac:
+/// The owner mints a code. Local backend (on the Mac):
 ///   curl -X POST http://127.0.0.1:8000/api/v1/auth/pairing-code
+/// Hosted backend (needs ADMIN_KEY set on the server):
+///   curl -X POST `URL`/api/v1/auth/admin-pairing-code -H "X-Admin-Key: `KEY`"
 class PairScreen extends StatefulWidget {
   const PairScreen({super.key});
 
@@ -77,7 +79,7 @@ class _PairScreenState extends State<PairScreen> {
       if (mounted) context.go('/chat');
     } on DioException catch (e) {
       setState(() => _error = e.response?.statusCode == 401
-          ? 'Invalid or expired code — mint a fresh one on the Mac'
+          ? 'Invalid or expired code — mint a fresh one'
           : 'Cannot reach backend: ${e.message}');
     } catch (e) {
       setState(() => _error = '$e');
@@ -101,7 +103,11 @@ class _PairScreenState extends State<PairScreen> {
                 child: Text(_status!),
               ),
             const Text(
-              'Manual pairing — on your Mac, mint a code:\n'
+              'Manual pairing — mint a code on your computer.\n'
+              'Hosted server:\n'
+              'curl -X POST <backend-url>/api/v1/auth/admin-pairing-code '
+              '-H "X-Admin-Key: <your key>"\n'
+              'Local server:\n'
               'curl -X POST http://127.0.0.1:8000/api/v1/auth/pairing-code',
               style: TextStyle(fontFamily: 'monospace', fontSize: 12),
             ),
@@ -110,7 +116,7 @@ class _PairScreenState extends State<PairScreen> {
               controller: _url,
               decoration: const InputDecoration(
                 labelText: 'Backend URL',
-                hintText: 'http://192.168.1.10:8000',
+                hintText: 'https://your-app.up.railway.app',
                 border: OutlineInputBorder(),
               ),
               keyboardType: TextInputType.url,
